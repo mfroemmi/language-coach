@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { ChangeEvent } from 'react'
 import * as api from './api'
-import type { ConversationSummary, Message } from './api'
+import type { ConversationSummary, ConversationTitle, Message } from './api'
 import Chat from './Chat'
 import Corrections from './Corrections'
 import Vocabulary from './Vocabulary'
@@ -23,6 +23,7 @@ export default function App() {
   // Changes after an import so that open pages load the new data.
   const [dataVersion, setDataVersion] = useState(0)
 
+  const activeItem = view === 'chat' ? items.find(item => item.id === active) : undefined
   const showError = (err: unknown) => setNotice(api.errorText(err))
   const refresh = async () => setItems(await api.listConversations())
   const refreshDue = () => { api.listDueWords().then(words => setDueCount(words.length)).catch(showError) }
@@ -43,6 +44,7 @@ export default function App() {
       const conversation = await api.getConversation(id)
       setActive(id)
       setMessages(conversation.messages)
+      if (conversation.messages.length) void nameConversation(id)
     } catch (err) { showError(err) }
   }
 
@@ -50,11 +52,27 @@ export default function App() {
     if (busy) return
     show('chat')
     try {
-      const conversation = await api.createConversation('English conversation')
+      const conversation = await api.createConversation()
       setActive(conversation.id)
       setMessages([])
       await refresh()
     } catch (err) { showError(err) }
+  }
+
+  const setTitle = ({ id, title }: ConversationTitle) =>
+    setItems(current => current.map(item => item.id === id ? { ...item, title } : item))
+
+  async function nameConversation(id: number) {
+    // Only a convenience: without a title now, the next message or visit tries again.
+    try { setTitle(await api.ensureTitle(id)) } catch { /* keep the default title */ }
+  }
+
+  async function rename() {
+    if (!activeItem) return
+    const title = prompt('Conversation title', activeItem.title)?.trim()
+    if (!title || title === activeItem.title) return
+    setNotice('')
+    try { setTitle(await api.renameConversation(activeItem.id, title.slice(0, 200))) } catch (err) { showError(err) }
   }
 
   async function correct(id: number) {
@@ -76,7 +94,7 @@ export default function App() {
       const exchange = await api.sendMessage(active, content)
       setMessages(current => [...current, exchange.user_message, exchange.assistant_message])
       // The answer is visible right away; the correction follows separately.
-      void correct(exchange.user_message.id)
+      void correct(exchange.user_message.id).then(() => nameConversation(active))
       refresh().catch(showError)
       return true
     } catch (err) { showError(err); return false } finally { setBusy(false) }
@@ -131,7 +149,8 @@ export default function App() {
     <section className="main">
       <header>
         <button className="menu-button" aria-label="Open menu" aria-expanded={menuOpen} aria-controls="menu" onClick={() => setMenuOpen(true)}>☰</button>
-        <h1>{TITLES[view]}</h1>
+        <h1 title={activeItem?.title}>{activeItem?.title ?? TITLES[view]}</h1>
+        {activeItem && <button className="link" onClick={rename}>Rename</button>}
         <div className="tabs">{(Object.keys(TITLES) as View[]).map(key => <button key={key} aria-current={view === key ? 'page' : undefined}
           onClick={() => show(key)}>{TITLES[key]}{key === 'vocabulary' && dueCount > 0 && <span>{dueCount}</span>}</button>)}</div>
       </header>

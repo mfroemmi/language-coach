@@ -3,6 +3,7 @@ from typing import Annotated
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints
 
+from .models import DEFAULT_TITLE
 from .services.vocabulary import Rating, WordType
 
 # SQLite returns UTC times without a time zone; browsers would read them as local time.
@@ -81,7 +82,17 @@ class MessageExchange(BaseModel):
 
 
 class ConversationCreate(BaseModel):
-    title: str = Field(default="English conversation", min_length=1, max_length=200)
+    title: Word = DEFAULT_TITLE
+
+
+class ConversationRename(BaseModel):
+    title: Word
+
+
+class ConversationTitle(OrmModel):
+    id: int
+    title: str
+    updated_at: UtcDatetime
 
 
 class ConversationSummary(OrmModel):

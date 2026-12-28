@@ -12,8 +12,8 @@ from .database import get_db
 from .migrate import prepare_import, upgrade_database
 from .models import Conversation, Correction, Message
 from .routers import corrections, vocabulary
-from .schemas import ConversationCreate, ConversationRead, ConversationSummary, MessageCreate, MessageExchange
-from .services import coach
+from .schemas import ConversationCreate, ConversationRead, ConversationRename, ConversationSummary, ConversationTitle, MessageCreate, MessageExchange
+from .services import coach, titles
 from .ai.factory import get_provider
 from .config import settings
 
@@ -50,6 +50,29 @@ def get_conversation(conversation_id: int, db: Session = Depends(get_db)):
         selectinload(Conversation.messages).options(
             selectinload(Message.correction).selectinload(Correction.items), selectinload(Message.vocabulary)))
     item = db.scalar(stmt)
+    if not item:
+        raise HTTPException(status_code=404, detail="Conversation not found")
+    return item
+
+@app.patch("/api/conversations/{conversation_id}", response_model=ConversationTitle)
+def rename_conversation(conversation_id: int, payload: ConversationRename, db: Session = Depends(get_db)):
+    item = db.get(Conversation, conversation_id)
+    if not item:
+        raise HTTPException(status_code=404, detail="Conversation not found")
+    item.title = payload.title
+    db.commit()
+    return item
+
+@app.post("/api/conversations/{conversation_id}/title", response_model=ConversationTitle)
+async def ensure_conversation_title(conversation_id: int, db: Session = Depends(get_db)):
+    """Generate a title if the conversation still has the default one."""
+    item = db.get(Conversation, conversation_id)
+    if item:
+        try:
+            item = await titles.ensure_title(db, get_provider(), item)
+        except Exception as exc:
+            logger.exception("Title with AI provider '%s' failed", settings.ai_provider)
+            raise HTTPException(status_code=502, detail=f"AI provider error: {exc}") from exc
     if not item:
         raise HTTPException(status_code=404, detail="Conversation not found")
     return item

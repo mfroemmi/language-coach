@@ -7,6 +7,8 @@ from .database import Base
 
 # From this repetition stage on, a word counts as known (interval of 16 days).
 KNOWN_STAGE = 4
+# Conversations with this title are named automatically.
+DEFAULT_TITLE = "English conversation"
 
 
 def utc_now():
@@ -16,7 +18,7 @@ def utc_now():
 class Conversation(Base):
     __tablename__ = "conversations"
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
-    title: Mapped[str] = mapped_column(String(200), default="English conversation")
+    title: Mapped[str] = mapped_column(String(200), default=DEFAULT_TITLE)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
     messages: Mapped[list["Message"]] = relationship(back_populates="conversation",

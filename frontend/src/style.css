@@ -18,6 +18,8 @@
 /* The page fills the window; only messages, lists and pages scroll. */
 .shell{height:100vh;height:100dvh;min-height:0}.sidebar{flex:none}.sidebar nav{overflow-y:auto;min-height:0;align-content:start}.main header{flex:none}.chat{width:100%;margin:0;padding:24px max(4%,calc((100% - 900px)/2));overflow-y:auto}.composer{flex:none}.bubble p,.correction,.words{overflow-wrap:anywhere}.menu-button,.backdrop{display:none}.notice{flex:none}
 
+.main h1{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}.main header{gap:10px}.main header .link{flex:none;margin-right:auto}.tabs{flex:none}
+
 /* Phones and small tablets */
 @media(max-width:760px){
 button,.file-button,.correction summary{touch-action:manipulation}
@@ -26,7 +28,7 @@ button,.file-button,.correction summary{touch-action:manipulation}
 .backdrop{display:block;position:fixed;z-index:2;inset:0;border:0;background:#0009}
 .sidebar nav button{padding:13px 11px;font-size:15px}.sidebar nav small,.tools>small{font-size:12px}
 .main header{height:auto;flex-wrap:wrap;justify-content:flex-start;gap:4px 8px;padding:max(8px,env(safe-area-inset-top)) 12px 8px}
-.main h1{font-size:18px;margin:0}
+.main h1{flex:0 1 auto;max-width:calc(100% - 130px);font-size:18px;margin:0}
 .menu-button{display:grid;place-items:center;width:44px;height:44px;border:0;border-radius:10px;background:transparent;color:inherit;font-size:22px;cursor:pointer}
 .tabs{width:100%}.tabs button{flex:1;min-height:44px;padding:8px 4px;white-space:nowrap}
 .chat{padding:12px 12px max(12px,env(safe-area-inset-bottom))}

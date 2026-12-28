@@ -4,6 +4,7 @@ node_modules/
 dist/
 __pycache__/
 *.pyc
-data/database/*.db
-data/backups/*
+data/
+*.tsbuildinfo
+.pytest_cache/
 .DS_Store

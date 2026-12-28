@@ -3,8 +3,11 @@ from .anthropic_provider import AnthropicProvider
 from ..config import settings
 
 def get_provider():
-    if settings.ai_provider.lower() == "anthropic":
+    name = settings.ai_provider.strip().lower()
+    if name == "anthropic":
         if not settings.anthropic_api_key:
             raise RuntimeError("ANTHROPIC_API_KEY is missing. Add it to .env.")
         return AnthropicProvider(settings.anthropic_api_key, settings.anthropic_model)
-    return MockProvider()
+    if name == "mock":
+        return MockProvider()
+    raise RuntimeError(f"AI_PROVIDER '{settings.ai_provider}' is not supported. Use 'mock' or 'anthropic'.")

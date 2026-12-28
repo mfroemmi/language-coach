@@ -13,7 +13,7 @@ class Conversation(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
     messages: Mapped[list["Message"]] = relationship(back_populates="conversation",
-        cascade="all, delete-orphan", order_by="Message.created_at")
+        cascade="all, delete-orphan", order_by="Message.id")
 
 class Message(Base):
     __tablename__ = "messages"

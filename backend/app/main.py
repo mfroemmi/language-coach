@@ -1,7 +1,5 @@
+import logging
 from datetime import datetime, timezone
-from pathlib import Path
-from tempfile import NamedTemporaryFile
-from zipfile import ZipFile, ZIP_DEFLATED
 
 from fastapi import FastAPI, Depends, HTTPException, UploadFile, File
 from fastapi.middleware.cors import CORSMiddleware
@@ -9,11 +7,15 @@ from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session, selectinload
 from sqlalchemy import select
 
+from .backup import BackupError, create_backup, restore_backup
 from .database import Base, engine, get_db
 from .models import Conversation, Message
-from .schemas import ConversationCreate, ConversationRead, MessageCreate
+from .schemas import ConversationCreate, ConversationRead, MessageCreate, MessageExchange
 from .ai.factory import get_provider
 from .config import settings
+
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+logger = logging.getLogger(__name__)
 
 Base.metadata.create_all(bind=engine)
 app = FastAPI(title="Language Coach API", version="0.1.0")
@@ -43,7 +45,7 @@ def get_conversation(conversation_id: int, db: Session = Depends(get_db)):
         raise HTTPException(status_code=404, detail="Conversation not found")
     return item
 
-@app.post("/api/conversations/{conversation_id}/messages")
+@app.post("/api/conversations/{conversation_id}/messages", response_model=MessageExchange)
 async def send_message(conversation_id: int, payload: MessageCreate, db: Session = Depends(get_db)):
     item = db.get(Conversation, conversation_id)
     if not item:
@@ -51,52 +53,40 @@ async def send_message(conversation_id: int, payload: MessageCreate, db: Session
     content = payload.content.strip()
     if not content:
         raise HTTPException(status_code=400, detail="Message cannot be empty")
-    user_msg = Message(conversation_id=conversation_id, role="user", content=content)
-    db.add(user_msg); db.commit(); db.refresh(user_msg)
-    history = db.scalars(select(Message).where(Message.conversation_id == conversation_id).order_by(Message.created_at)).all()
+    user_msg = Message(conversation_id=conversation_id, role="user", content=content, created_at=datetime.now(timezone.utc))
+    history = [{"role": m.role, "content": m.content} for m in item.messages]
+    db.rollback()  # Do not keep a transaction open while waiting for the AI.
     try:
-        answer = await get_provider().reply([{"role": m.role, "content": m.content} for m in history])
+        answer = await get_provider().reply([*history, {"role": "user", "content": content}])
     except Exception as exc:
+        logger.exception("AI provider '%s' failed", settings.ai_provider)
         raise HTTPException(status_code=502, detail=f"AI provider error: {exc}") from exc
     assistant_msg = Message(conversation_id=conversation_id, role="assistant", content=answer)
+    # An import may have replaced the data in the meantime.
+    item = db.get(Conversation, conversation_id)
+    if not item:
+        raise HTTPException(status_code=404, detail="Conversation not found")
     item.updated_at = datetime.now(timezone.utc)
-    db.add(assistant_msg); db.commit(); db.refresh(assistant_msg)
+    # Both messages are stored together, so a failed request can be sent again without duplicates.
+    db.add(user_msg); db.flush()
+    db.add(assistant_msg); db.commit()
     return {"user_message": user_msg, "assistant_message": assistant_msg}
 
 @app.get("/api/project/export")
 def export_project():
-    db_path = settings.resolved_database_path
-    if not db_path.exists():
-        raise HTTPException(status_code=404, detail="Database does not exist yet")
-    export_dir = db_path.parent.parent / "exports"
-    export_dir.mkdir(parents=True, exist_ok=True)
-    archive_path = export_dir / f"language-coach-backup-{datetime.now().strftime('%Y%m%d-%H%M%S')}.zip"
-    with ZipFile(archive_path, "w", ZIP_DEFLATED) as archive:
-        archive.write(db_path, "data/database/language_coach.db")
-        archive.writestr("backup-info.json", '{"format_version":1,"application":"Language Coach"}')
+    archive_path = create_backup(settings.resolved_database_path, settings.data_dir / "exports", "language-coach-backup")
     return FileResponse(archive_path, filename=archive_path.name, media_type="application/zip")
 
 @app.post("/api/project/import")
-async def import_project(file: UploadFile = File(...)):
+def import_project(file: UploadFile = File(...)):
     if not file.filename or not file.filename.lower().endswith(".zip"):
         raise HTTPException(status_code=400, detail="Please upload a ZIP backup")
-    db_path = settings.resolved_database_path
-    temp_db = db_path.with_suffix(".import.tmp")
     try:
-        with NamedTemporaryFile(suffix=".zip", delete=False) as tmp:
-            tmp.write(await file.read())
-            zip_path = Path(tmp.name)
-        with ZipFile(zip_path) as archive:
-            member = "data/database/language_coach.db"
-            if member not in archive.namelist():
-                raise HTTPException(status_code=400, detail="ZIP does not contain a Language Coach database")
-            temp_db.write_bytes(archive.read(member))
-        zip_path.unlink(missing_ok=True)
-        # Stop the backend before importing to avoid replacing an open SQLite database.
-        temp_db.replace(db_path)
-        return {"status": "imported", "message": "Database imported. Restart the backend."}
-    except HTTPException:
-        raise
-    except Exception as exc:
-        temp_db.unlink(missing_ok=True)
-        raise HTTPException(status_code=400, detail=f"Invalid backup: {exc}") from exc
+        safety_backup = restore_backup(file.file, settings.resolved_database_path, settings.data_dir / "backups")
+    except BackupError as exc:
+        logger.warning("Import rejected: %s", exc)
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    # Add tables that a backup from an older version does not have yet.
+    Base.metadata.create_all(bind=engine)
+    return {"status": "imported",
+            "message": f"Backup imported. Your previous data was saved as data/backups/{safety_backup.name}."}

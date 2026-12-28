@@ -11,8 +11,12 @@ class MessageRead(BaseModel):
     created_at: datetime
     model_config = ConfigDict(from_attributes=True)
 
+class MessageExchange(BaseModel):
+    user_message: MessageRead
+    assistant_message: MessageRead
+
 class ConversationCreate(BaseModel):
-    title: str = "English conversation"
+    title: str = Field(default="English conversation", min_length=1, max_length=200)
 
 class ConversationRead(BaseModel):
     id: int

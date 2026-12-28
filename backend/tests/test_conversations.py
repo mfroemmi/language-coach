@@ -36,3 +36,21 @@ def test_failed_ai_request_stores_nothing(client, monkeypatch):
     assert response.status_code == 502
     assert "ANTHROPIC_API_KEY" in response.json()["detail"]
     assert client.get(f"/api/conversations/{cid}").json()["messages"] == []
+
+
+def test_only_recent_messages_are_sent_to_the_ai(client, monkeypatch):
+    seen = []
+
+    class RecordingProvider:
+        async def reply(self, messages):
+            seen.append([m["content"] for m in messages])
+            return "Answer"
+
+    monkeypatch.setattr("app.main.get_provider", RecordingProvider)
+    monkeypatch.setattr(settings, "ai_context_messages", 3)
+    cid = new_conversation(client)
+    for text in ("One", "Two", "Three"):
+        client.post(f"/api/conversations/{cid}/messages", json={"content": text})
+    # The limit of 3 would start with an answer, so that one is dropped as well.
+    assert seen[-1] == ["Two", "Answer", "Three"]
+    assert len(client.get(f"/api/conversations/{cid}").json()["messages"]) == 6

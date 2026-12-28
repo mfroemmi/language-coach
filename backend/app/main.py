@@ -22,6 +22,13 @@ app = FastAPI(title="Language Coach API", version="0.1.0")
 app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
                    allow_credentials=True, allow_methods=["*"], allow_headers=["*"])
 
+def recent_context(messages: list[Message], limit: int) -> list[dict[str, str]]:
+    """Return the latest messages, starting with a user message as AI providers expect."""
+    recent = messages[-limit:] if limit > 0 else []
+    while recent and recent[0].role != "user":
+        recent = recent[1:]
+    return [{"role": m.role, "content": m.content} for m in recent]
+
 @app.get("/api/health")
 def health():
     return {"status": "ok", "provider": settings.ai_provider}
@@ -54,7 +61,7 @@ async def send_message(conversation_id: int, payload: MessageCreate, db: Session
     if not content:
         raise HTTPException(status_code=400, detail="Message cannot be empty")
     user_msg = Message(conversation_id=conversation_id, role="user", content=content, created_at=datetime.now(timezone.utc))
-    history = [{"role": m.role, "content": m.content} for m in item.messages]
+    history = recent_context(item.messages, settings.ai_context_messages)
     db.rollback()  # Do not keep a transaction open while waiting for the AI.
     try:
         answer = await get_provider().reply([*history, {"role": "user", "content": content}])

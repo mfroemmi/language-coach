@@ -6,7 +6,7 @@ Lokale Webanwendung zum Englischlernen.
 - Frontend: React + TypeScript + Vite
 - Backend: Python + FastAPI
 - Datenbank: SQLite unter `data/database/language_coach.db`
-- KI: austauschbare Provider-Schnittstelle (Mock und Anthropic-Grundintegration)
+- KI: austauschbare Provider-Schnittstelle (Ollama als Standard, Anthropic-Grundintegration, Mock)
 - Backup: ZIP-Export und ZIP-Import
 
 Gesprächs- und Lerndaten bleiben lokal. Bei Nutzung eines Cloud-KI-Providers werden die für die Anfrage benötigten Gesprächsinhalte an den Anbieter übertragen.
@@ -15,18 +15,25 @@ Gesprächs- und Lerndaten bleiben lokal. Bei Nutzung eines Cloud-KI-Providers we
 - Python 3.11+
 - Node.js 20+
 - npm
+- [Ollama](https://ollama.com) mit einem Modell, z. B. `ollama pull gemma3:12b` (nur für `AI_PROVIDER=ollama`)
 
 ## Start
 1. `.env` wird beim ersten Start automatisch aus `.env.example` angelegt.
-2. Optional `ANTHROPIC_API_KEY` eintragen und `AI_PROVIDER=anthropic` setzen. Ohne API-Key läuft der Mock-Modus.
+2. Ollama starten. Alternativ in `.env` einen anderen Provider wählen (siehe Konfiguration).
 3. Windows: `start.bat`; macOS/Linux: `./start.sh`.
 4. Frontend: http://localhost:5173
 5. API-Dokumentation: http://127.0.0.1:8000/docs
 
 ## Konfiguration (`.env`)
-- `AI_PROVIDER`: `mock` oder `anthropic` (Ollama folgt in Phase 2). Andere Werte führen beim Senden zu einer Fehlermeldung.
+- `AI_PROVIDER`: `ollama` (Standard), `anthropic` oder `mock` (Demo-Antworten ohne KI). Andere Werte führen beim Senden zu einer Fehlermeldung.
+- `AI_CONTEXT_MESSAGES`: Anzahl früherer Nachrichten, die als Kontext an die KI gehen.
+- `OLLAMA_BASE_URL`, `OLLAMA_MODEL`: Adresse und Modell. Das Modell muss mit `ollama pull` installiert sein.
+- `OLLAMA_TIMEOUT`: maximale Wartezeit in Sekunden. Die erste Antwort dauert länger, weil das Modell geladen wird.
+- `OLLAMA_NUM_CTX`: Kontextgröße in Tokens. Größere Werte brauchen mehr Grafikspeicher.
 - `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL`: nur für den Anthropic-Provider.
 - `DATABASE_PATH`: relativ zum Projektverzeichnis oder absolut.
+
+Nach Änderungen an `.env` das Backend neu starten.
 
 ## Backup
 Der ZIP-Export enthält die lokale Datenbank, aber weder `.env` noch API-Schlüssel. Eine Kopie bleibt in `data/exports/`.

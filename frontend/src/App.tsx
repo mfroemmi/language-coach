@@ -18,6 +18,8 @@ export default function App() {
   const [dueCount, setDueCount] = useState(0)
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState('')
+  // Only matters on small screens, where the sidebar is a drawer.
+  const [menuOpen, setMenuOpen] = useState(false)
   // Changes after an import so that open pages load the new data.
   const [dataVersion, setDataVersion] = useState(0)
 
@@ -25,8 +27,14 @@ export default function App() {
   const refresh = async () => setItems(await api.listConversations())
   const refreshDue = () => { api.listDueWords().then(words => setDueCount(words.length)).catch(showError) }
   useEffect(() => { refresh().catch(showError); refreshDue() }, [])
+  useEffect(() => {
+    if (!menuOpen) return
+    const close = (event: KeyboardEvent) => { if (event.key === 'Escape') setMenuOpen(false) }
+    window.addEventListener('keydown', close)
+    return () => window.removeEventListener('keydown', close)
+  }, [menuOpen])
 
-  function show(next: View) { setNotice(''); setView(next) }
+  function show(next: View) { setNotice(''); setMenuOpen(false); setView(next) }
 
   async function open(id: number) {
     if (busy) return
@@ -75,6 +83,7 @@ export default function App() {
   }
 
   async function exportZip() {
+    setMenuOpen(false)
     setNotice('')
     try {
       const url = URL.createObjectURL(await api.exportProject())
@@ -90,6 +99,7 @@ export default function App() {
     const file = event.target.files?.[0]
     event.target.value = ''
     if (!file || busy) return
+    setMenuOpen(false)
     if (!confirm('The import replaces all current data. Your current data is backed up automatically first. Continue?')) return
     setBusy(true)
     setNotice('')
@@ -105,7 +115,8 @@ export default function App() {
   }
 
   return <main className="shell">
-    <aside className="sidebar">
+    {menuOpen && <button className="backdrop" aria-label="Close menu" onClick={() => setMenuOpen(false)} />}
+    <aside id="menu" className={menuOpen ? 'sidebar open' : 'sidebar'}>
       <div className="brand"><b>L</b><div><strong>Language Coach</strong><small>Personal English trainer</small></div></div>
       <button className="primary full" onClick={create}>＋ New conversation</button>
       <label className="section-label">YOUR CONVERSATIONS</label>
@@ -114,11 +125,12 @@ export default function App() {
       <div className="tools">
         <button onClick={exportZip}>Export project ZIP</button>
         <label className="file-button">Import project ZIP<input type="file" accept=".zip" onChange={importZip} /></label>
-        <small>Data stays on this computer.</small>
+        <small>Data stays on the computer running Language Coach.</small>
       </div>
     </aside>
     <section className="main">
       <header>
+        <button className="menu-button" aria-label="Open menu" aria-expanded={menuOpen} aria-controls="menu" onClick={() => setMenuOpen(true)}>☰</button>
         <h1>{TITLES[view]}</h1>
         <div className="tabs">{(Object.keys(TITLES) as View[]).map(key => <button key={key} aria-current={view === key ? 'page' : undefined}
           onClick={() => show(key)}>{TITLES[key]}{key === 'vocabulary' && dueCount > 0 && <span>{dueCount}</span>}</button>)}</div>

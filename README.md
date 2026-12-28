@@ -22,7 +22,7 @@ Gesprächs- und Lerndaten bleiben lokal. Bei Nutzung eines Cloud-KI-Providers we
 2. Ollama starten. Alternativ in `.env` einen anderen Provider wählen (siehe Konfiguration).
 3. Windows: `start.bat`; macOS/Linux: `./start.sh`.
 4. Frontend: http://localhost:5173
-5. API-Dokumentation: http://127.0.0.1:8000/docs
+5. API-Dokumentation: http://127.0.0.1:8000/docs (nur auf dem PC)
 
 ## Konfiguration (`.env`)
 - `AI_PROVIDER`: `ollama` (Standard), `anthropic` oder `mock` (Demo-Antworten ohne KI). Andere Werte führen beim Senden zu einer Fehlermeldung.
@@ -34,6 +34,16 @@ Gesprächs- und Lerndaten bleiben lokal. Bei Nutzung eines Cloud-KI-Providers we
 - `DATABASE_PATH`: relativ zum Projektverzeichnis oder absolut.
 
 Nach Änderungen an `.env` das Backend neu starten.
+
+## Zugriff vom Handy
+Das Frontend ist immer auch im lokalen Netz erreichbar: `http://<IP-Adresse des PCs>:5173`. Die Adresse steht beim Start unter „Network“. Backend und Ollama bleiben nur auf dem PC erreichbar, das Frontend leitet Anfragen unter `/api` weiter.
+
+Unter Windows einmalig in PowerShell als Administrator ausführen, nur im eigenen Heimnetz:
+
+    Set-NetConnectionProfile -InterfaceAlias "WLAN" -NetworkCategory Private
+    New-NetFirewallRule -DisplayName "Language Coach" -Direction Inbound -Protocol TCP -LocalPort 5173 -Profile Private -RemoteAddress LocalSubnet -Action Allow
+
+Es gibt keinen Passwortschutz: Wer die Adresse im Netz erreicht, kann alle Daten lesen, exportieren und ersetzen. Deshalb nicht in fremden Netzen freigeben und keine Portweiterleitung im Router einrichten.
 
 ## Backup
 Der ZIP-Export enthält die lokale Datenbank, aber weder `.env` noch API-Schlüssel. Eine Kopie bleibt in `data/exports/`.

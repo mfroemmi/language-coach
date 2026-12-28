@@ -19,14 +19,12 @@ export type Conversation = Omit<ConversationSummary, 'message_count'> & { messag
 export type MessageExchange = { user_message: Message; assistant_message: Message }
 export type ImportResult = { status: string; message: string }
 
-const API = 'http://127.0.0.1:8000'
-
 async function request(path: string, init?: RequestInit): Promise<Response> {
   let response: Response
   try {
-    response = await fetch(API + path, init)
+    response = await fetch(path, init)
   } catch {
-    throw new Error('The backend is not reachable. Please check that it is running.')
+    throw new Error('Language Coach is not reachable. Please check that it is running and that you are in the same network.')
   }
   if (!response.ok) {
     const body = await response.json().catch(() => null)

@@ -1,10 +1,17 @@
-import httpx
+import logging
 
-from .base import AIProvider
-from .prompts import SYSTEM_PROMPT
+import httpx
+from pydantic import ValidationError
+
+from .base import AIProvider, T
+
+logger = logging.getLogger(__name__)
 
 # Loading a model can take more than a minute, so keep it in memory between messages.
 KEEP_ALIVE = "30m"
+# Stops a model that repeats itself endlessly inside a JSON answer.
+MAX_STRUCTURED_TOKENS = 3000
+STRUCTURED_ATTEMPTS = 2
 
 
 class OllamaProvider(AIProvider):
@@ -16,14 +23,32 @@ class OllamaProvider(AIProvider):
         self.num_ctx = num_ctx
         self.transport = transport
 
-    async def reply(self, messages: list[dict[str, str]]) -> str:
+    async def reply(self, system: str, messages: list[dict[str, str]]) -> str:
+        return await self._chat(system, messages, {})
+
+    async def structured(self, system: str, messages: list[dict[str, str]], output: type[T]) -> T:
+        for attempt in range(STRUCTURED_ATTEMPTS):
+            # The first attempt is as predictable as possible, a retry has to differ from it.
+            options = {"temperature": 0.4 * attempt, "num_predict": MAX_STRUCTURED_TOKENS}
+            content = await self._chat(system, messages, options, output.model_json_schema())
+            try:
+                return output.model_validate_json(content)
+            except ValidationError as exc:
+                logger.warning("Attempt %d returned an invalid %s (%d problems)",
+                               attempt + 1, output.__name__, exc.error_count())
+        raise RuntimeError(f"The model '{self.model}' returned an unusable analysis. Please try again.")
+
+    async def _chat(self, system: str, messages: list[dict[str, str]], options: dict,
+                    schema: dict | None = None) -> str:
         payload = {
             "model": self.model,
-            "messages": [{"role": "system", "content": SYSTEM_PROMPT}, *messages],
+            "messages": [{"role": "system", "content": system}, *messages],
             "stream": False,
             "keep_alive": KEEP_ALIVE,
-            "options": {"num_ctx": self.num_ctx},
+            "options": {"num_ctx": self.num_ctx, **options},
         }
+        if schema:
+            payload["format"] = schema
         try:
             # trust_env=False: a system proxy must not intercept requests to the local server.
             async with httpx.AsyncClient(timeout=httpx.Timeout(self.timeout, connect=5), trust_env=False,

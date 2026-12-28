@@ -320,9 +320,9 @@ Vorhandenes Projekt analysieren, Fehler beheben und Startfähigkeit sicherstelle
 
 Ollama Provider vollständig integrieren und lokal testen.
 
-### Phase 3
+### Phase 3 (gestrichen)
 
-Anthropic Provider ergänzen und Provider-Wechsel ermöglichen.
+Anthropic Provider ergänzen und Provider-Wechsel ermöglichen. Entfällt auf Wunsch des Nutzers; die vorhandene Grundintegration bleibt über `.env` wählbar.
 
 ### Phase 4
 

@@ -12,7 +12,7 @@ from contextlib import closing
 from datetime import datetime
 from pathlib import Path, PurePosixPath
 from tempfile import TemporaryDirectory
-from typing import BinaryIO
+from typing import BinaryIO, Callable
 from zipfile import ZIP_DEFLATED, BadZipFile, ZipFile
 
 logger = logging.getLogger(__name__)
@@ -51,15 +51,18 @@ def create_backup(db_path: Path, target_dir: Path, prefix: str) -> Path:
     return archive_path
 
 
-def restore_backup(upload: BinaryIO, db_path: Path, safety_dir: Path) -> Path:
+def restore_backup(upload: BinaryIO, db_path: Path, safety_dir: Path,
+                   prepare: Callable[[Path], None]) -> Path:
     """Validate an uploaded ZIP and replace the database content with it.
 
+    prepare brings the uploaded database to the current schema before any existing data is touched.
     Returns the path of the safety backup taken from the previous data.
     """
     with TemporaryDirectory() as tmp:
         candidate = Path(tmp) / "candidate.db"
         _extract_database(upload, candidate)
         _validate_database(candidate)
+        prepare(candidate)
         safety_backup = create_backup(db_path, safety_dir, "before-import")
         _copy_database(candidate, db_path)
     logger.info("Backup imported; previous data saved to %s", safety_backup)

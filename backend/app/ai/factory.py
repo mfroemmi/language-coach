@@ -1,9 +1,10 @@
+from .base import AIProvider
 from .mock import MockProvider
 from .anthropic_provider import AnthropicProvider
 from .ollama_provider import OllamaProvider
 from ..config import settings
 
-def get_provider():
+def get_provider() -> AIProvider:
     name = settings.ai_provider.strip().lower()
     if name == "ollama":
         return OllamaProvider(settings.ollama_base_url, settings.ollama_model,

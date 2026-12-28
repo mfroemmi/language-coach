@@ -1,0 +1,53 @@
+from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from ..database import get_db
+from ..models import Vocabulary, utc_now
+from ..schemas import ReviewCreate, VocabularyRead, VocabularyWrite
+from ..services import vocabulary as service
+
+router = APIRouter(prefix="/api/vocabulary", tags=["vocabulary"])
+
+
+def get_word(word_id: int, db: Session = Depends(get_db)) -> Vocabulary:
+    word = db.get(Vocabulary, word_id)
+    if not word:
+        raise HTTPException(status_code=404, detail="Word not found")
+    return word
+
+
+@router.get("", response_model=list[VocabularyRead])
+def list_words(due: bool = False, db: Session = Depends(get_db)):
+    if due:
+        stmt = select(Vocabulary).where(Vocabulary.due_at <= utc_now()).order_by(Vocabulary.due_at, Vocabulary.id)
+    else:
+        stmt = select(Vocabulary).order_by(Vocabulary.id.desc())
+    return db.scalars(stmt).all()
+
+
+@router.post("", response_model=VocabularyRead, status_code=201)
+def create_word(payload: VocabularyWrite, db: Session = Depends(get_db)):
+    try:
+        return service.add_word(db, **payload.model_dump())
+    except service.DuplicateWord as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+@router.put("/{word_id}", response_model=VocabularyRead)
+def update_word(payload: VocabularyWrite, word: Vocabulary = Depends(get_word), db: Session = Depends(get_db)):
+    try:
+        return service.update_word(db, word, **payload.model_dump())
+    except service.DuplicateWord as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+@router.delete("/{word_id}", status_code=204)
+def delete_word(word: Vocabulary = Depends(get_word), db: Session = Depends(get_db)):
+    db.delete(word)
+    db.commit()
+
+
+@router.post("/{word_id}/review", response_model=VocabularyRead)
+def review_word(payload: ReviewCreate, word: Vocabulary = Depends(get_word), db: Session = Depends(get_db)):
+    return service.review_word(db, word, payload.rating)

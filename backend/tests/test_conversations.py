@@ -42,7 +42,7 @@ def test_only_recent_messages_are_sent_to_the_ai(client, monkeypatch):
     seen = []
 
     class RecordingProvider:
-        async def reply(self, messages):
+        async def reply(self, system, messages):
             seen.append([m["content"] for m in messages])
             return "Answer"
 

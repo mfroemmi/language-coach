@@ -21,3 +21,22 @@ def client():
     Base.metadata.create_all(engine)
     with TestClient(app) as test_client:
         yield test_client
+
+
+@pytest.fixture
+def use_provider(monkeypatch):
+    def install(provider):
+        monkeypatch.setattr("app.main.get_provider", lambda: provider)
+        monkeypatch.setattr("app.ai.factory.get_provider", lambda: provider)
+        return provider
+    return install
+
+
+@pytest.fixture
+def send(client):
+    """Send a message in a new conversation and return the stored user message."""
+    def send_message(content):
+        cid = client.post("/api/conversations", json={"title": "Test"}).json()["id"]
+        response = client.post(f"/api/conversations/{cid}/messages", json={"content": content})
+        return cid, response.json()["user_message"]
+    return send_message

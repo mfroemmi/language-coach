@@ -5,38 +5,38 @@ from fastapi import FastAPI, Depends, HTTPException, UploadFile, File
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session, selectinload
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from .backup import BackupError, create_backup, restore_backup
-from .database import Base, engine, get_db
-from .models import Conversation, Message
-from .schemas import ConversationCreate, ConversationRead, MessageCreate, MessageExchange
+from .database import get_db
+from .migrate import prepare_import, upgrade_database
+from .models import Conversation, Correction, Message
+from .routers import corrections, vocabulary
+from .schemas import ConversationCreate, ConversationRead, ConversationSummary, MessageCreate, MessageExchange
+from .services import coach
 from .ai.factory import get_provider
 from .config import settings
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 logger = logging.getLogger(__name__)
 
-Base.metadata.create_all(bind=engine)
-app = FastAPI(title="Language Coach API", version="0.1.0")
+upgrade_database(settings.resolved_database_path, settings.data_dir / "backups")
+app = FastAPI(title="Language Coach API", version="0.2.0")
 app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
                    allow_credentials=True, allow_methods=["*"], allow_headers=["*"])
-
-def recent_context(messages: list[Message], limit: int) -> list[dict[str, str]]:
-    """Return the latest messages, starting with a user message as AI providers expect."""
-    recent = messages[-limit:] if limit > 0 else []
-    while recent and recent[0].role != "user":
-        recent = recent[1:]
-    return [{"role": m.role, "content": m.content} for m in recent]
+app.include_router(corrections.router)
+app.include_router(vocabulary.router)
 
 @app.get("/api/health")
 def health():
     return {"status": "ok", "provider": settings.ai_provider}
 
-@app.get("/api/conversations", response_model=list[ConversationRead])
+@app.get("/api/conversations", response_model=list[ConversationSummary])
 def list_conversations(db: Session = Depends(get_db)):
-    stmt = select(Conversation).options(selectinload(Conversation.messages)).order_by(Conversation.updated_at.desc())
-    return db.scalars(stmt).all()
+    count = select(func.count(Message.id)).where(Message.conversation_id == Conversation.id).scalar_subquery()
+    stmt = select(Conversation.id, Conversation.title, Conversation.created_at, Conversation.updated_at,
+                  count.label("message_count")).order_by(Conversation.updated_at.desc())
+    return db.execute(stmt).all()
 
 @app.post("/api/conversations", response_model=ConversationRead)
 def create_conversation(payload: ConversationCreate, db: Session = Depends(get_db)):
@@ -46,7 +46,9 @@ def create_conversation(payload: ConversationCreate, db: Session = Depends(get_d
 
 @app.get("/api/conversations/{conversation_id}", response_model=ConversationRead)
 def get_conversation(conversation_id: int, db: Session = Depends(get_db)):
-    stmt = select(Conversation).where(Conversation.id == conversation_id).options(selectinload(Conversation.messages))
+    stmt = select(Conversation).where(Conversation.id == conversation_id).options(
+        selectinload(Conversation.messages).options(
+            selectinload(Message.correction).selectinload(Correction.items), selectinload(Message.vocabulary)))
     item = db.scalar(stmt)
     if not item:
         raise HTTPException(status_code=404, detail="Conversation not found")
@@ -61,10 +63,10 @@ async def send_message(conversation_id: int, payload: MessageCreate, db: Session
     if not content:
         raise HTTPException(status_code=400, detail="Message cannot be empty")
     user_msg = Message(conversation_id=conversation_id, role="user", content=content, created_at=datetime.now(timezone.utc))
-    history = recent_context(item.messages, settings.ai_context_messages)
+    history = coach.recent_context(item.messages, settings.ai_context_messages)
     db.rollback()  # Do not keep a transaction open while waiting for the AI.
     try:
-        answer = await get_provider().reply([*history, {"role": "user", "content": content}])
+        answer = await coach.answer(get_provider(), history, content)
     except Exception as exc:
         logger.exception("AI provider '%s' failed", settings.ai_provider)
         raise HTTPException(status_code=502, detail=f"AI provider error: {exc}") from exc
@@ -89,11 +91,9 @@ def import_project(file: UploadFile = File(...)):
     if not file.filename or not file.filename.lower().endswith(".zip"):
         raise HTTPException(status_code=400, detail="Please upload a ZIP backup")
     try:
-        safety_backup = restore_backup(file.file, settings.resolved_database_path, settings.data_dir / "backups")
+        safety_backup = restore_backup(file.file, settings.resolved_database_path, settings.data_dir / "backups", prepare_import)
     except BackupError as exc:
         logger.warning("Import rejected: %s", exc)
         raise HTTPException(status_code=400, detail=str(exc)) from exc
-    # Add tables that a backup from an older version does not have yet.
-    Base.metadata.create_all(bind=engine)
     return {"status": "imported",
             "message": f"Backup imported. Your previous data was saved as data/backups/{safety_backup.name}."}

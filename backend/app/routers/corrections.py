@@ -35,4 +35,4 @@ async def create_correction(message_id: int, db: Session = Depends(get_db)):
         raise HTTPException(status_code=404, detail="Message not found") from exc
     except Exception as exc:
         logger.exception("Correction with AI provider '%s' failed", settings.ai_provider)
-        raise HTTPException(status_code=502, detail=f"AI provider error: {exc}") from exc
+        raise HTTPException(status_code=502, detail=str(exc) or "The AI request failed.") from exc

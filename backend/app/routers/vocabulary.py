@@ -1,12 +1,18 @@
+import logging
+
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from ..ai import factory
+from ..config import settings
 from ..database import get_db
 from ..models import Vocabulary, utc_now
-from ..schemas import ReviewCreate, VocabularyRead, VocabularyWrite
+from ..schemas import LookupCreate, LookupRead, ReviewCreate, VocabularyRead, VocabularyWrite
 from ..services import vocabulary as service
+from ..services.lookup import UnknownTerm, look_up
 
+logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/vocabulary", tags=["vocabulary"])
 
 
@@ -32,6 +38,20 @@ def create_word(payload: VocabularyWrite, db: Session = Depends(get_db)):
         return service.add_word(db, **payload.model_dump())
     except service.DuplicateWord as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+@router.post("/lookup", response_model=LookupRead)
+async def look_up_word(payload: LookupCreate, db: Session = Depends(get_db)):
+    """Explain an English word. Nothing is saved, so the learner can check the entry first."""
+    try:
+        entry = await look_up(factory.get_provider(), payload.term, payload.sentence)
+    except UnknownTerm as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except Exception as exc:
+        logger.exception("Lookup with AI provider '%s' failed", settings.ai_provider)
+        raise HTTPException(status_code=502, detail=str(exc) or "The AI request failed.") from exc
+    return LookupRead(**entry.model_dump(exclude={"is_english", "expression"}),
+                      is_saved=service.find_word(db, entry.english) is not None)
 
 
 @router.put("/{word_id}", response_model=VocabularyRead)

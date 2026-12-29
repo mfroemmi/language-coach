@@ -77,6 +77,7 @@ class Vocabulary(Base):
     english_key: Mapped[str] = mapped_column(String(200), unique=True)
     german: Mapped[str] = mapped_column(String(200))
     example: Mapped[str] = mapped_column(Text, default="")
+    description: Mapped[str] = mapped_column(Text, default="", server_default="")
     word_type: Mapped[str] = mapped_column(String(20), default="other")
     source: Mapped[str] = mapped_column(String(20), default="manual")
     message_id: Mapped[int | None] = mapped_column(ForeignKey("messages.id"), index=True)

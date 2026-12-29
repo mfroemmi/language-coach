@@ -72,7 +72,7 @@ async def ensure_conversation_title(conversation_id: int, db: Session = Depends(
             item = await titles.ensure_title(db, get_provider(), item)
         except Exception as exc:
             logger.exception("Title with AI provider '%s' failed", settings.ai_provider)
-            raise HTTPException(status_code=502, detail=f"AI provider error: {exc}") from exc
+            raise HTTPException(status_code=502, detail=str(exc) or "The AI request failed.") from exc
     if not item:
         raise HTTPException(status_code=404, detail="Conversation not found")
     return item
@@ -92,7 +92,7 @@ async def send_message(conversation_id: int, payload: MessageCreate, db: Session
         answer = await coach.answer(get_provider(), history, content)
     except Exception as exc:
         logger.exception("AI provider '%s' failed", settings.ai_provider)
-        raise HTTPException(status_code=502, detail=f"AI provider error: {exc}") from exc
+        raise HTTPException(status_code=502, detail=str(exc) or "The AI request failed.") from exc
     assistant_msg = Message(conversation_id=conversation_id, role="assistant", content=answer)
     # An import may have replaced the data in the meantime.
     item = db.get(Conversation, conversation_id)

@@ -52,22 +52,23 @@ def add_findings(db: Session, findings: list[VocabularyFinding], message_id: int
                           word_type=finding.word_type, source=finding.source, message_id=message_id))
 
 
-def add_word(db: Session, english: str, german: str, example: str, word_type: str) -> Vocabulary:
+def add_word(db: Session, english: str, german: str, example: str, description: str, word_type: str) -> Vocabulary:
     if find_word(db, english):
         raise DuplicateWord(f"'{english}' is already in your vocabulary.")
     word = Vocabulary(english=english, english_key=word_key(english), german=german, example=example,
-                      word_type=word_type, source="manual")
+                      description=description, word_type=word_type, source="manual")
     db.add(word)
     db.commit()
     return word
 
 
-def update_word(db: Session, word: Vocabulary, english: str, german: str, example: str, word_type: str) -> Vocabulary:
+def update_word(db: Session, word: Vocabulary, english: str, german: str, example: str, description: str,
+                word_type: str) -> Vocabulary:
     other = find_word(db, english)
     if other and other.id != word.id:
         raise DuplicateWord(f"'{english}' is already in your vocabulary.")
     word.english, word.english_key = english, word_key(english)
-    word.german, word.example, word.word_type = german, example, word_type
+    word.german, word.example, word.description, word.word_type = german, example, description, word_type
     db.commit()
     return word
 

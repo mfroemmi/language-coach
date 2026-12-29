@@ -15,6 +15,7 @@ export default function App() {
   const [active, setActive] = useState<number | null>(null)
   const [messages, setMessages] = useState<Message[]>([])
   const [correcting, setCorrecting] = useState<ReadonlySet<number>>(new Set())
+  const [failed, setFailed] = useState<Readonly<Record<number, string>>>({})
   const [dueCount, setDueCount] = useState(0)
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState('')
@@ -77,11 +78,15 @@ export default function App() {
 
   async function correct(id: number) {
     setCorrecting(current => new Set(current).add(id))
+    setFailed(({ [id]: _, ...others }) => others)
     try {
       const correction = await api.correctMessage(id)
       setMessages(current => current.map(m => m.id === id && m.content === correction.original_text ? { ...m, correction } : m))
       if (correction.vocabulary.length) refreshDue()
-    } catch (err) { showError(err) } finally {
+    } catch (err) {
+      // The conversation goes on without it, so the message only appears next to the text.
+      setFailed(current => ({ ...current, [id]: api.errorText(err) }))
+    } finally {
       setCorrecting(current => { const next = new Set(current); next.delete(id); return next })
     }
   }
@@ -125,6 +130,7 @@ export default function App() {
       const result = await api.importProject(file)
       setActive(null)
       setMessages([])
+      setFailed({})
       setDataVersion(current => current + 1)
       setNotice(result.message)
       refreshDue()
@@ -157,9 +163,9 @@ export default function App() {
       <section className="chat">
         {/* The chat stays mounted so that a draft survives a look at other pages. */}
         <div className="view" hidden={view !== 'chat'}>
-          <Chat active={active} messages={messages} busy={busy} correcting={correcting} onStart={create} onSend={send} onCorrect={correct} />
+          <Chat active={active} messages={messages} busy={busy} correcting={correcting} failed={failed} onStart={create} onSend={send} onCorrect={correct} onWordSaved={refreshDue} />
         </div>
-        {view === 'vocabulary' && <Vocabulary key={dataVersion} onError={showError} onChange={refreshDue} />}
+        {view === 'vocabulary' && <Vocabulary key={dataVersion} onError={showError} onSuccess={() => setNotice('')} onChange={refreshDue} />}
         {view === 'corrections' && <Corrections key={dataVersion} onError={showError} />}
         {notice && <p className="notice" role="status">{notice}</p>}
       </section>

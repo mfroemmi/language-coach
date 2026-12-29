@@ -12,13 +12,20 @@
 
 /* Vocabulary */
 .search,.word-form input,.word-form select{width:100%;border:1px solid #d3dfd5;border-radius:9px;padding:10px 12px;font:14px 'DM Sans';background:white;color:inherit}.words{list-style:none;margin:0;padding:0;display:grid;gap:8px}.words li{display:flex;justify-content:space-between;gap:16px;background:white;border:1px solid #e8ede8;border-radius:12px;padding:14px 16px}.words p{margin:4px 0 0;font-size:14px}.words .example,.review .example{color:#5c6b61;font-size:13px}.word-side{display:flex;flex:none;flex-direction:column;align-items:flex-end;gap:4px}.word-side small{font-size:11px;color:#6b7a70}.word-side .link{margin-left:8px}.badge{font-size:11px;font-weight:600;border-radius:12px;padding:2px 9px;background:#e8eefb;color:#34508a}.badge.learning{background:#fff0d9;color:#85560f}.badge.known{background:#dff2e5;color:#23683d}
-.word-form{display:grid;grid-template-columns:1fr 1fr 150px;gap:12px;background:white;border:1px solid #d3dfd5;border-radius:12px;padding:16px}.word-form label{font-size:12px;font-weight:600;display:grid;gap:5px}.word-form .wide,.word-form>div{grid-column:1/-1}.word-form .link{margin-left:10px}
+.word-form{background:white;border:1px solid #d3dfd5;border-radius:12px;padding:16px}.word-form fieldset{display:grid;grid-template-columns:1fr 150px;gap:12px;border:0;margin:0;padding:0;min-width:0}.word-form label{font-size:12px;font-weight:600;display:grid;gap:5px;min-width:0}.word-form .wide{grid-column:1/-1;margin:0;font-size:13px}.word-form .link{margin-left:12px}
 .review{margin:auto;width:min(480px,100%);background:white;border:1px solid #e8ede8;border-radius:16px;padding:32px;display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center}.review p,.review h2{margin:0}.review h2{font:700 26px Manrope;overflow-wrap:anywhere}.review .answer{color:#23683d}.review>small{color:#6b7a70}.ratings{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
 
 /* The page fills the window; only messages, lists and pages scroll. */
 .shell{height:100vh;height:100dvh;min-height:0}.sidebar{flex:none}.sidebar nav{overflow-y:auto;min-height:0;align-content:start}.main header{flex:none}.chat{width:100%;margin:0;padding:24px max(4%,calc((100% - 900px)/2));overflow-y:auto}.composer{flex:none}.bubble p,.correction,.words{overflow-wrap:anywhere}.menu-button,.backdrop{display:none}.notice{flex:none}
 
 .main h1{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}.main header{gap:10px}.main header .link{flex:none;margin-right:auto}.tabs{flex:none}
+
+.failed{margin:0;padding:10px 14px;background:#fff2e9;color:#7d4a22;border-radius:8px;font-size:13px}.failed small{display:block;margin-top:2px;font-size:12px;opacity:.85;overflow-wrap:anywhere}
+
+/* Dictionary */
+.lookup-text{cursor:pointer}.lookup-text span{border-radius:4px;scroll-margin:32px}.lookup-text span:hover{background:#dff2e5}.bubble .hint{margin-top:8px;font-size:12px;color:#6b7a70}
+.lookup{position:relative;flex:none;max-height:50vh;overflow-y:auto;margin-bottom:10px;padding:14px 52px 14px 16px;background:white;border:1px solid #4c9a68;border-radius:12px;box-shadow:0 4px 18px #17251f26;font-size:14px;line-height:1.5}.lookup h3{margin:0;font:700 17px Manrope}.lookup h3 em{margin-left:8px;font:12px 'DM Sans';color:#6b7a70}.lookup p{margin:4px 0}.lookup .translation{font-weight:600;font-size:15px}.lookup .example{color:#5c6b61;font-style:italic}.lookup .primary{margin-top:6px}.lookup .saved{color:#23683d;font-weight:600}.lookup .error{color:#a33f2c}.lookup .close{position:absolute;top:4px;right:4px;width:44px;height:44px;border:0;background:none;color:#5c6b61;font-size:16px;cursor:pointer}
+.notice{position:sticky;bottom:0;z-index:1}
 
 /* Phones and small tablets */
 @media(max-width:760px){
@@ -40,6 +47,6 @@ button,.file-button,.correction summary{touch-action:manipulation}
 .primary,.secondary,.tools button,.file-button{min-height:44px;font-size:14px}.link{min-height:40px;padding:8px 4px;font-size:14px}.correction summary{padding:8px 0;margin-top:6px}
 .page-head p{flex-basis:100%}.page-head .primary,.page-head .secondary{flex:1}.page-head label{display:flex;align-items:center;gap:8px;min-height:44px;font-size:14px}.page-head input{width:20px;height:20px}
 .words li{flex-direction:column;gap:8px}.word-side{flex-flow:row wrap;align-items:center;gap:4px 12px}.word-side small{font-size:12px}.word-side .link{margin:0 12px 0 0}
-.word-form{grid-template-columns:1fr}.review{padding:24px 16px}.ratings{display:grid;grid-template-columns:1fr 1fr;width:100%}.review>.primary{width:100%}
+.word-form fieldset{grid-template-columns:1fr}.lookup{max-height:45dvh}.lookup .primary{width:100%}.review{padding:24px 16px}.ratings{display:grid;grid-template-columns:1fr 1fr;width:100%}.review>.primary{width:100%}
 .welcome{padding:16px}.welcome h2{font-size:23px}
 }

@@ -2,7 +2,7 @@
 import re
 from typing import Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -42,6 +42,15 @@ class GermanWord(BaseModel):
     example: str
 
 
+def at_most(count: int):
+    """Limit a list in the schema only: it stops models that repeat themselves, but rejects no answer."""
+    return Field(json_schema_extra={"maxItems": count})
+
+
+# The previous answer is only context, its beginning is enough.
+MAX_CONTEXT_CHARS = 1500
+
+
 class ErrorFinding(BaseModel):
     original: str
     corrected: str
@@ -60,12 +69,12 @@ class StyleFinding(BaseModel):
 # models find more mistakes when they first correct the text and then explain the differences.
 class Analysis(BaseModel):
     corrected_text: str
-    german_words: list[GermanWord]
-    errors: list[ErrorFinding]
-    style_suggestions: list[StyleFinding]
-    alternatives: list[str]
-    positives: list[str]
-    vocabulary: list[VocabularyFinding]
+    german_words: list[GermanWord] = at_most(20)
+    errors: list[ErrorFinding] = at_most(20)
+    style_suggestions: list[StyleFinding] = at_most(5)
+    alternatives: list[str] = at_most(2)
+    positives: list[str] = at_most(2)
+    vocabulary: list[VocabularyFinding] = at_most(10)
 
 
 class MessageGone(LookupError):
@@ -81,7 +90,7 @@ async def correct_message(db: Session, provider: AIProvider, message: Message) -
                                                Message.id < message_id).order_by(Message.id.desc()).limit(1))
     prompt = f"<learner_message>\n{content}\n</learner_message>"
     if previous and previous.role == "assistant":
-        prompt = (f"<context>\nThe learner answers this message. Do not analyse it.\n{previous.content}\n"
+        prompt = (f"<context>\nThe learner answers this message. Do not analyse it.\n{previous.content[:MAX_CONTEXT_CHARS]}\n"
                   f"</context>\n\n{prompt}")
     db.rollback()  # Do not keep a transaction open while waiting for the AI.
     analysis = await analyse(provider, content, prompt)

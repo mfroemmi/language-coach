@@ -24,6 +24,7 @@ class VocabularyWrite(BaseModel):
     english: Word
     german: Word
     example: Annotated[str, StringConstraints(strip_whitespace=True, max_length=1000)] = ""
+    description: Annotated[str, StringConstraints(strip_whitespace=True, max_length=1000)] = ""
     word_type: WordType = "other"
 
 
@@ -32,6 +33,7 @@ class VocabularyRead(OrmModel):
     english: str
     german: str
     example: str
+    description: str
     word_type: str
     source: str
     created_at: UtcDatetime
@@ -40,6 +42,20 @@ class VocabularyRead(OrmModel):
     due_at: UtcDatetime
     knowledge: str
     is_due: bool
+
+
+class LookupCreate(BaseModel):
+    term: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
+    sentence: Annotated[str, StringConstraints(strip_whitespace=True, max_length=1000)] = ""
+
+
+class LookupRead(BaseModel):
+    english: str
+    german: str
+    description: str
+    example: str
+    word_type: WordType
+    is_saved: bool
 
 
 class ReviewCreate(BaseModel):

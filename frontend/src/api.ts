@@ -1,9 +1,10 @@
 export type Word = {
-  id: number; english: string; german: string; example: string; word_type: string; source: string
+  id: number; english: string; german: string; description: string; example: string; word_type: string; source: string
   created_at: string; stage: number; review_count: number; due_at: string
   knowledge: 'new' | 'learning' | 'known'; is_due: boolean
 }
-export type WordInput = Pick<Word, 'english' | 'german' | 'example' | 'word_type'>
+export type WordInput = Pick<Word, 'english' | 'german' | 'description' | 'example' | 'word_type'>
+export type LookupResult = WordInput & { is_saved: boolean }
 export type Rating = 'again' | 'hard' | 'good' | 'easy'
 export type CorrectionItem = {
   id: number; kind: 'error' | 'style'; category: string; original: string; corrected: string
@@ -29,7 +30,9 @@ async function request(path: string, init?: RequestInit): Promise<Response> {
   }
   if (!response.ok) {
     const body = await response.json().catch(() => null)
-    throw new Error(typeof body?.detail === 'string' ? body.detail : `Request failed (${response.status})`)
+    // Validation errors come as a list, for example for a text that is too long.
+    const detail = Array.isArray(body?.detail) ? body.detail[0]?.msg : body?.detail
+    throw new Error(typeof detail === 'string' ? detail : `Request failed (${response.status})`)
   }
   return response
 }
@@ -59,6 +62,9 @@ export const listCorrections = () => requestJson<Correction[]>('/api/corrections
 
 export const listWords = () => requestJson<Word[]>('/api/vocabulary')
 export const listDueWords = () => requestJson<Word[]>('/api/vocabulary?due=true')
+// Explains a word, if possible as used in the sentence. Nothing is saved yet.
+export const lookUpWord = (term: string, sentence = '') =>
+  sendJson<LookupResult>('POST', '/api/vocabulary/lookup', { term, sentence })
 export const createWord = (word: WordInput) => sendJson<Word>('POST', '/api/vocabulary', word)
 export const updateWord = (id: number, word: WordInput) => sendJson<Word>('PUT', `/api/vocabulary/${id}`, word)
 export const deleteWord = async (id: number) => { await request(`/api/vocabulary/${id}`, { method: 'DELETE' }) }

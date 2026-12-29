@@ -61,6 +61,7 @@ Frontend mit Typprüfung bauen, im Ordner `frontend`: `npm run build`
 ## Funktionen
 - **Conversation:** Der Coach führt das Gespräch. Unter jeder eigenen Nachricht erscheint getrennt davon die Korrektur mit Fehlern, Erklärung (deutsch), Regel, natürlicheren Alternativen und Lob. Stilvorschläge zählen nicht als Fehler. Gespräche werden automatisch nach ihrem Thema benannt und lassen sich umbenennen.
 - **Vocabulary:** Deutsche Wörter aus dem Chat, erfragte und falsch verwendete englische Wörter werden automatisch gespeichert. Wörter lassen sich auch selbst anlegen, bearbeiten und löschen.
+- **Nachschlagen:** Ein Wort in einer Nachricht des Coaches antippen (oder mehrere Wörter markieren und anklicken) zeigt Übersetzung, Beschreibung und Beispiel passend zum Satz. Mit „Add to vocabulary“ wird es gespeichert. Unter „Add word“ genügt das englische Wort, der Rest wird automatisch ausgefüllt.
 - **Wiederholung:** Abstände von 1, 3, 7, 16, 35 und 90 Tagen. „Good“ rückt eine Stufe vor, „Easy“ zwei, „Hard“ bleibt, „Forgot it“ beginnt von vorn (erneut nach 10 Minuten). Ab 16 Tagen gilt ein Wort als bekannt.
 - **Corrections:** Übersicht der letzten 100 Korrekturen.
 

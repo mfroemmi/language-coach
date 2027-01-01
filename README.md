@@ -63,9 +63,16 @@ Frontend mit Typprüfung bauen, im Ordner `frontend`: `npm run build`
 - **Vocabulary:** Deutsche Wörter aus dem Chat, erfragte und falsch verwendete englische Wörter werden automatisch gespeichert. Wörter lassen sich auch selbst anlegen, bearbeiten und löschen.
 - **Nachschlagen:** Ein Wort in einer Nachricht des Coaches antippen (oder mehrere Wörter markieren und anklicken) zeigt Übersetzung, Beschreibung und Beispiel passend zum Satz. Mit „Add to vocabulary“ wird es gespeichert. Unter „Add word“ genügt das englische Wort, der Rest wird automatisch ausgefüllt.
 - **Wiederholung:** Abstände von 1, 3, 7, 16, 35 und 90 Tagen. „Good“ rückt eine Stufe vor, „Easy“ zwei, „Hard“ bleibt, „Forgot it“ beginnt von vorn (erneut nach 10 Minuten). Ab 16 Tagen gilt ein Wort als bekannt.
+- **Anki-Export:** „Export to Anki“ lädt alle Vokabeln als Kartenstapel herunter (siehe unten).
 - **Corrections:** Übersicht der letzten 100 Korrekturen.
 
 Korrekturen stammen von einem KI-Modell und können Fehler enthalten oder übersehen.
+
+## Vokabeln offline lernen mit Anki
+1. Anki installieren: [AnkiDroid](https://play.google.com/store/apps/details?id=com.ichi2.anki) (Android, kostenlos), „AnkiMobile Flashcards“ (iPhone, kostenpflichtig) oder [Anki für den PC](https://apps.ankiweb.net).
+2. Auf dem Handy unter „Vocabulary“ auf „Export to Anki“ tippen und die Datei `language-coach.apkg` mit Anki öffnen. Falls der Browser vor einem unsicheren Download warnt, liegt das an der Verbindung ohne HTTPS im Heimnetz.
+
+Jedes Wort ergibt zwei Karten: Englisch → Deutsch und Deutsch → Englisch. Für neue oder geänderte Wörter erneut exportieren und importieren, der Lernstand in Anki bleibt dabei erhalten. In Anki selbst bearbeitete Karten können dabei überschrieben werden. Im Coach gelöschte Wörter müssen in Anki von Hand gelöscht werden. Der Lernstand in Anki und die Wiederholung im Coach sind voneinander unabhängig.
 
 ## Datenbankänderungen
 Migrationen (Alembic) laufen beim Start automatisch. Vorhandene Daten werden vorher als `data/backups/before-update-*.zip` gesichert. Ältere ZIP-Backups werden beim Import aktualisiert.

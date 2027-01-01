@@ -70,6 +70,9 @@ export const updateWord = (id: number, word: WordInput) => sendJson<Word>('PUT',
 export const deleteWord = async (id: number) => { await request(`/api/vocabulary/${id}`, { method: 'DELETE' }) }
 export const reviewWord = (id: number, rating: Rating) => sendJson<Word>('POST', `/api/vocabulary/${id}/review`, { rating })
 
+// A plain download link: phones then offer to open the file with Anki.
+export const ANKI_EXPORT_URL = '/api/vocabulary/anki'
+
 export const exportProject = async () => (await request('/api/project/export')).blob()
 
 export function importProject(file: File): Promise<ImportResult> {

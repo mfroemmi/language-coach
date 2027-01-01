@@ -62,6 +62,7 @@ export default function Vocabulary({ onError, onSuccess, onChange }: Props) {
       <p>{words.length} {words.length === 1 ? 'word' : 'words'} · {due} to review</p>
       <button className="primary" disabled={!due} onClick={startReview}>Review now</button>
       <button className="secondary" onClick={() => setEditing('new')}>Add word</button>
+      {words.length > 0 && <a className="secondary" href={api.ANKI_EXPORT_URL} download="language-coach.apkg">Export to Anki</a>}
     </div>
     {editing && <WordForm key={editing === 'new' ? `new-${added}` : editing.id} initial={editing === 'new' ? EMPTY : editing}
       onError={onError} onSuccess={onSuccess} onSave={save} onCancel={() => setEditing(null)} />}

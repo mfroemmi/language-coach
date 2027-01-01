@@ -18,11 +18,17 @@ Gesprächs- und Lerndaten bleiben lokal. Bei Nutzung eines Cloud-KI-Providers we
 - [Ollama](https://ollama.com) mit einem Modell, z. B. `ollama pull gemma3:12b` (nur für `AI_PROVIDER=ollama`)
 
 ## Start
-1. `.env` wird beim ersten Start automatisch aus `.env.example` angelegt.
-2. Ollama starten. Alternativ in `.env` einen anderen Provider wählen (siehe Konfiguration).
-3. Windows: `start.bat`; macOS/Linux: `./start.sh`.
-4. Frontend: http://localhost:5173
-5. API-Dokumentation: http://127.0.0.1:8000/docs (nur auf dem PC)
+1. Windows: `start.bat` doppelklicken; macOS/Linux: `bash start.sh`.
+2. Der Browser öffnet sich, sobald die Anwendung bereit ist: http://localhost:5173
+3. API-Dokumentation: http://127.0.0.1:8000/docs (nur auf dem PC)
+
+Beim Start passiert automatisch:
+- **Update:** Neue Versionen von GitHub werden installiert, wenn der Branch `main` aktiv ist und es keine uncommitteten Änderungen oder eigenen Commits gibt. Sonst erscheint ein Hinweis, und der vorhandene Stand startet. Ohne Internet startet die Anwendung nach kurzer Wartezeit ebenfalls. Alles, was auf `main` gepusht wird, läuft also beim nächsten Start auf jedem Rechner.
+- **Pakete:** werden nur nach einer Änderung installiert, beim ersten Start dauert das etwas länger.
+- **Konfiguration:** `.env` wird aus `.env.example` angelegt, falls sie fehlt.
+- **Ollama:** wird gestartet, falls es nicht läuft. Fehlt das eingestellte Modell, erscheint der passende Befehl.
+
+Läuft die Anwendung schon, öffnet `start.bat` nur den Browser. Ein Update wird dann nicht installiert. Das Startprogramm liegt in `scripts/launcher.py`.
 
 ## Konfiguration (`.env`)
 - `AI_PROVIDER`: `ollama` (Standard), `anthropic` oder `mock` (Demo-Antworten ohne KI). Andere Werte führen beim Senden zu einer Fehlermeldung.

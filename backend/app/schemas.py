@@ -92,6 +92,12 @@ class MessageRead(OrmModel):
     correction: CorrectionRead | None = None
 
 
+class AnkiStatus(BaseModel):
+    enabled: bool
+    pending: int = 0
+    problem: str = ""
+
+
 class MessageExchange(BaseModel):
     user_message: MessageRead
     assistant_message: MessageRead

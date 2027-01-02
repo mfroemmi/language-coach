@@ -23,6 +23,7 @@ BACKEND_URL = "http://127.0.0.1:8000"
 FRONTEND_URL = "http://127.0.0.1:5173"
 BROWSER_URL = "http://localhost:5173"
 FETCH_TIMEOUT = 15
+ANKI_CONNECT = "2055492159"  # Number of the add-on on ankiweb.net
 SKIP_UPDATE = "--skip-update"
 
 
@@ -119,14 +120,14 @@ def read(url: str, timeout: float = 2) -> str | None:
         return None
 
 
-def read_settings(project: Path) -> dict[str, str]:
+def read_settings(project: Path) -> dict:
     """Ask the backend for its settings, so that .env is understood in exactly one place."""
     code = ("import json; from app.config import settings as s; "
-            "print(json.dumps([s.ai_provider, s.ollama_base_url, s.ollama_model]))")
+            "print(json.dumps([s.ai_provider, s.ollama_base_url, s.ollama_model, s.anki_auto_sync, s.anki_connect_url]))")
     result = subprocess.run([sys.executable, "-c", code], cwd=project / "backend", capture_output=True, text=True)
     if result.returncode != 0:
         raise StartError("The settings in .env are not valid:\n" + result.stderr.strip()[-500:])
-    return dict(zip(("provider", "url", "model"), json.loads(result.stdout)))
+    return dict(zip(("provider", "url", "model", "anki", "anki_url"), json.loads(result.stdout)))
 
 
 def start_ollama() -> bool:
@@ -176,10 +177,37 @@ def check_ollama(url: str, model: str, wait: float = 20) -> None:
         say(f"NOTE: The model '{model}' is not installed. Install it with: ollama pull {model}")
 
 
+# --- Anki -------------------------------------------------------------------
+
+def check_anki(url: str) -> None:
+    """Open Anki, so that new words can be sent to it. Everything else works without it."""
+    if read(url) is not None:
+        return
+    if not WINDOWS:
+        say("NOTE: Please open Anki with the AnkiConnect add-on to send new words to your phone.")
+        return
+    addon = Path(os.environ.get("APPDATA", "")) / "Anki2" / "addons21" / ANKI_CONNECT
+    if not addon.exists():
+        say(f"NOTE: The Anki add-on AnkiConnect is missing. In Anki: Tools > Add-ons > Get Add-ons, code {ANKI_CONNECT}.")
+        return
+    folders = [Path(os.environ.get(name, "")) for name in ("LOCALAPPDATA", "PROGRAMFILES")]
+    app = next((path for path in (folders[0] / "Programs" / "Anki" / "anki.exe", folders[1] / "Anki" / "anki.exe")
+                if path.exists()), None)
+    if not app:
+        say("NOTE: Anki was not found. Please open it yourself to send new words to your phone.")
+        return
+    say("Starting Anki...")
+    subprocess.Popen([str(app)], cwd=app.parent, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                     stderr=subprocess.DEVNULL,
+                     creationflags=subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP)
+
+
 # --- App --------------------------------------------------------------------
 
-def prepare_ai(project: Path) -> None:
+def prepare_services(project: Path) -> None:
     settings = read_settings(project)
+    if settings["anki"]:
+        check_anki(settings["anki_url"])
     if settings["provider"] == "ollama":
         check_ollama(settings["url"], settings["model"])
 
@@ -223,7 +251,7 @@ def run(project: Path, skip_update: bool) -> int:
     backend_up, frontend_up = running_parts()
     if backend_up and frontend_up:
         say("Language Coach is already running.")
-        prepare_ai(project)
+        prepare_services(project)
         webbrowser.open(BROWSER_URL)
         return 0
     # Never change the files of a running app.
@@ -237,7 +265,7 @@ def run(project: Path, skip_update: bool) -> int:
     if not (project / ".env").exists():
         shutil.copyfile(project / ".env.example", project / ".env")
     install_packages(project, npm)
-    prepare_ai(project)
+    prepare_services(project)
 
     backend = None if backend_up else start_backend(project)
     threading.Thread(target=open_browser_when_ready, daemon=True).start()

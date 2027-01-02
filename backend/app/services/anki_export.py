@@ -37,7 +37,7 @@ MODEL = genanki.Model(
     css=CSS)
 
 
-def _guid(word: Vocabulary) -> str:
+def card_guid(word: Vocabulary) -> str:
     """Identify a word permanently, even after its text was edited.
 
     The id alone is not enough: SQLite may reuse it after the newest word was deleted.
@@ -45,13 +45,16 @@ def _guid(word: Vocabulary) -> str:
     return genanki.guid_for("language-coach", word.id, word.created_at.strftime("%Y-%m-%dT%H:%M:%S.%f"))
 
 
+def card_fields(word: Vocabulary) -> list[str]:
+    # Anki fields contain HTML, the vocabulary is plain text.
+    return [html.escape(text, quote=False)
+            for text in (word.english, word.german, word.word_type, word.description, word.example)]
+
+
 def build_deck(words: Iterable[Vocabulary]) -> bytes:
     deck = genanki.Deck(DECK_ID, "Language Coach")
     for word in words:
-        # Anki fields contain HTML, the vocabulary is plain text.
-        fields = [html.escape(text, quote=False)
-                  for text in (word.english, word.german, word.word_type, word.description, word.example)]
-        deck.add_note(genanki.Note(model=MODEL, fields=fields, guid=_guid(word)))
+        deck.add_note(genanki.Note(model=MODEL, fields=card_fields(word), guid=card_guid(word)))
     package = io.BytesIO()
     genanki.Package(deck).write_to_file(package)
     return package.getvalue()

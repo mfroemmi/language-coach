@@ -1,4 +1,6 @@
+import asyncio
 import logging
+from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 
 from fastapi import FastAPI, Depends, HTTPException, UploadFile, File
@@ -8,12 +10,13 @@ from sqlalchemy.orm import Session, selectinload
 from sqlalchemy import func, select
 
 from .backup import BackupError, create_backup, restore_backup
-from .database import get_db
+from .database import SessionLocal, get_db
 from .migrate import prepare_import, upgrade_database
 from .models import Conversation, Correction, Message
 from .routers import corrections, vocabulary
 from .schemas import ConversationCreate, ConversationRead, ConversationRename, ConversationSummary, ConversationTitle, MessageCreate, MessageExchange
 from .services import coach, titles
+from .services.anki_sync import AnkiSync, keep_in_sync
 from .ai.factory import get_provider
 from .config import settings
 
@@ -21,7 +24,18 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name
 logger = logging.getLogger(__name__)
 
 upgrade_database(settings.resolved_database_path, settings.data_dir / "backups")
-app = FastAPI(title="Language Coach API", version="0.2.0")
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    app.state.anki = AnkiSync(settings.anki_connect_url, settings.data_dir / "anki") if settings.anki_auto_sync else None
+    task = asyncio.create_task(keep_in_sync(app.state.anki, SessionLocal)) if app.state.anki else None
+    yield
+    if task:
+        task.cancel()
+
+
+app = FastAPI(title="Language Coach API", version="0.2.0", lifespan=lifespan)
 app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
                    allow_credentials=True, allow_methods=["*"], allow_headers=["*"])
 app.include_router(corrections.router)

@@ -1,6 +1,6 @@
 import logging
 
-from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -8,7 +8,7 @@ from ..ai import factory
 from ..config import settings
 from ..database import get_db
 from ..models import Vocabulary, utc_now
-from ..schemas import LookupCreate, LookupRead, ReviewCreate, VocabularyRead, VocabularyWrite
+from ..schemas import AnkiStatus, LookupCreate, LookupRead, ReviewCreate, VocabularyRead, VocabularyWrite
 from ..services import vocabulary as service
 from ..services.anki_export import build_deck
 from ..services.lookup import UnknownTerm, look_up
@@ -40,6 +40,15 @@ def export_anki_deck(db: Session = Depends(get_db)):
         raise HTTPException(status_code=404, detail="There are no words to export yet.")
     return Response(build_deck(words), media_type="application/octet-stream",
                     headers={"Content-Disposition": 'attachment; filename="language-coach.apkg"'})
+
+
+@router.get("/anki/status", response_model=AnkiStatus)
+def anki_status(request: Request, db: Session = Depends(get_db)):
+    """Tell whether new words still wait for their automatic transfer to Anki."""
+    anki = request.app.state.anki
+    if not anki:
+        return AnkiStatus(enabled=False)
+    return AnkiStatus(enabled=True, pending=len(anki.pending(db)), problem=anki.problem)
 
 
 @router.post("", response_model=VocabularyRead, status_code=201)

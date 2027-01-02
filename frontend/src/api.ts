@@ -73,6 +73,9 @@ export const reviewWord = (id: number, rating: Rating) => sendJson<Word>('POST',
 // A plain download link: phones then offer to open the file with Anki.
 export const ANKI_EXPORT_URL = '/api/vocabulary/anki'
 
+export type AnkiStatus = { enabled: boolean; pending: number; problem: string }
+export const getAnkiStatus = () => requestJson<AnkiStatus>('/api/vocabulary/anki/status')
+
 export const exportProject = async () => (await request('/api/project/export')).blob()
 
 export function importProject(file: File): Promise<ImportResult> {

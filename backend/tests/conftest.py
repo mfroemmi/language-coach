@@ -7,6 +7,7 @@ _tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
 os.environ["DATABASE_PATH"] = str(Path(_tmp.name) / "data" / "database" / "language_coach.db")
 os.environ["AI_PROVIDER"] = "mock"
 os.environ["ANTHROPIC_API_KEY"] = ""
+os.environ["ANKI_AUTO_SYNC"] = "false"
 
 import pytest
 from fastapi.testclient import TestClient

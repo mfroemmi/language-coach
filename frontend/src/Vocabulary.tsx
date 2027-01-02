@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import * as api from './api'
-import type { Rating, Word, WordInput } from './api'
+import type { AnkiStatus, Rating, Word, WordInput } from './api'
 
 const WORD_TYPES = ['noun', 'verb', 'adjective', 'adverb', 'preposition', 'phrase', 'idiom', 'other']
 const RATINGS: { rating: Rating; text: string }[] = [
@@ -19,12 +19,20 @@ export default function Vocabulary({ onError, onSuccess, onChange }: Props) {
   // Changes after each new word so that the form starts empty again.
   const [added, setAdded] = useState(0)
   const [search, setSearch] = useState('')
+  const [anki, setAnki] = useState<AnkiStatus | null>(null)
 
   async function reload() {
     setWords(await api.listWords())
     onChange()
   }
   useEffect(() => { reload().catch(onError) }, [])
+  // The transfer runs in the background. Its status is only extra information, so errors stay silent.
+  useEffect(() => {
+    const check = () => { api.getAnkiStatus().then(setAnki).catch(() => {}) }
+    check()
+    const timer = setInterval(check, 10000)
+    return () => clearInterval(timer)
+  }, [words])
 
   async function run(action: () => Promise<unknown>) {
     try { await action(); onSuccess(); await reload(); return true } catch (err) { onError(err); return false }
@@ -64,6 +72,7 @@ export default function Vocabulary({ onError, onSuccess, onChange }: Props) {
       <button className="secondary" onClick={() => setEditing('new')}>Add word</button>
       {words.length > 0 && <a className="secondary" href={api.ANKI_EXPORT_URL} download="language-coach.apkg">Export to Anki</a>}
     </div>
+    {anki?.enabled && <p className="anki-status">{ankiText(anki)}</p>}
     {editing && <WordForm key={editing === 'new' ? `new-${added}` : editing.id} initial={editing === 'new' ? EMPTY : editing}
       onError={onError} onSuccess={onSuccess} onSave={save} onCancel={() => setEditing(null)} />}
     {words.length === 0
@@ -79,6 +88,11 @@ export default function Vocabulary({ onError, onSuccess, onChange }: Props) {
         <span><button className="link" onClick={() => setEditing(word)}>Edit</button> <button className="link" onClick={() => remove(word)}>Delete</button></span></div>
     </li>)}</ul>
   </div>
+}
+
+function ankiText({ pending, problem }: AnkiStatus) {
+  if (pending) return `Anki: ${pending} ${pending === 1 ? 'word is' : 'words are'} waiting to be sent. ${problem}`
+  return problem ? `Anki: ${problem}` : 'Anki: all words have been sent.'
 }
 
 function Review({ word, left, onRate, onStop }: { word: Word; left: number; onRate: (rating: Rating) => Promise<void>; onStop: () => void }) {

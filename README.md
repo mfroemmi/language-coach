@@ -37,6 +37,8 @@ Läuft die Anwendung schon, öffnet `start.bat` nur den Browser. Ein Update wird
 - `OLLAMA_TIMEOUT`: maximale Wartezeit in Sekunden. Die erste Antwort dauert länger, weil das Modell geladen wird.
 - `OLLAMA_NUM_CTX`: Kontextgröße in Tokens. Größere Werte brauchen mehr Grafikspeicher.
 - `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL`: nur für den Anthropic-Provider.
+- `ANKI_AUTO_SYNC`: `true` überträgt neue Wörter automatisch an Anki (siehe unten). Standard ist `false`.
+- `ANKI_CONNECT_URL`: Adresse der Anki-Erweiterung AnkiConnect.
 - `DATABASE_PATH`: relativ zum Projektverzeichnis oder absolut.
 
 Nach Änderungen an `.env` das Backend neu starten.
@@ -79,6 +81,15 @@ Korrekturen stammen von einem KI-Modell und können Fehler enthalten oder übers
 2. Auf dem Handy unter „Vocabulary“ auf „Export to Anki“ tippen und die Datei `language-coach.apkg` mit Anki öffnen. Falls der Browser vor einem unsicheren Download warnt, liegt das an der Verbindung ohne HTTPS im Heimnetz.
 
 Jedes Wort ergibt zwei Karten: Englisch → Deutsch und Deutsch → Englisch. Für neue oder geänderte Wörter erneut exportieren und importieren, der Lernstand in Anki bleibt dabei erhalten. In Anki selbst bearbeitete Karten können dabei überschrieben werden. Im Coach gelöschte Wörter müssen in Anki von Hand gelöscht werden. Der Lernstand in Anki und die Wiederholung im Coach sind voneinander unabhängig.
+
+### Automatisch übertragen (Windows, optional)
+Neue und geänderte Wörter gehen ohne Export an Anki auf dem PC und von dort über das kostenlose AnkiWeb an die Handys. Dabei werden die Vokabeln samt Beschreibung und Beispielsatz an AnkiWeb übertragen, Gespräche und Korrekturen nicht.
+
+1. In Anki auf dem PC unter „Extras → Erweiterungen“ die Erweiterung AnkiConnect mit dem Code `2055492159` installieren und Anki neu starten.
+2. Auf PC und Handys mit demselben AnkiWeb-Konto anmelden und **einmal von Hand synchronisieren**. Zuerst das Gerät mit dem richtigen Lernstand („Hochladen“), danach die anderen („Herunterladen“, das ersetzt dort alles).
+3. In `.env` `ANKI_AUTO_SYNC=true` setzen und den Coach neu starten.
+
+Solange Anki geöffnet ist, werden Änderungen etwa alle 30 Sekunden übertragen. Sonst warten sie, bis Anki wieder läuft. `start.bat` öffnet Anki mit. Der Stand steht auf der Seite „Vocabulary“. Nur auf einem Rechner einschalten: Zwei Coaches mit eigenen Datenbanken würden gleiche Wörter doppelt anlegen. Um alle Wörter erneut zu übertragen, `data/anki/sent.json` löschen.
 
 ## Datenbankänderungen
 Migrationen (Alembic) laufen beim Start automatisch. Vorhandene Daten werden vorher als `data/backups/before-update-*.zip` gesichert. Ältere ZIP-Backups werden beim Import aktualisiert.

@@ -14,6 +14,9 @@ class Settings(BaseSettings):
     ollama_timeout: float = Field(default=300, gt=0)
     ollama_num_ctx: int = Field(default=8192, gt=0)
     anthropic_model: str = "claude-sonnet-5-6"
+    # Sends new words to Anki on this computer, which syncs them with AnkiWeb.
+    anki_auto_sync: bool = False
+    anki_connect_url: str = "http://127.0.0.1:8765"
     database_path: str = "data/database/language_coach.db"
     model_config = SettingsConfigDict(env_file=PROJECT_DIR / ".env", extra="ignore")
 

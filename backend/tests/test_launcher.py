@@ -133,7 +133,7 @@ def test_ollama_is_started_only_on_this_computer(monkeypatch, capsys):
 
 def test_running_app_only_checks_the_ai_and_opens_the_browser(monkeypatch, tmp_path):
     opened, checked = [], []
-    monkeypatch.setattr(launcher, "prepare_ai", checked.append)
+    monkeypatch.setattr(launcher, "prepare_services", checked.append)
     monkeypatch.setattr(launcher, "backend_runs", lambda: True)
     monkeypatch.setattr(launcher, "frontend_runs", lambda: True)
     monkeypatch.setattr(launcher, "update", lambda project: pytest.fail("must not update a running app"))
@@ -155,3 +155,23 @@ def test_windows_starts_the_ollama_app(monkeypatch, tmp_path):
     app.touch()
     assert launcher.start_ollama() is True
     assert started == [[str(app), "hidden"]]
+
+
+@pytest.mark.skipif(not launcher.WINDOWS, reason="Windows only")
+def test_anki_is_only_started_if_it_can_receive_words(monkeypatch, tmp_path, capsys):
+    started = []
+    for name in ("APPDATA", "LOCALAPPDATA", "PROGRAMFILES"):
+        monkeypatch.setenv(name, str(tmp_path / name))
+    monkeypatch.setattr(launcher, "read", lambda url: None)
+    monkeypatch.setattr(launcher.subprocess, "Popen", lambda command, **options: started.append(command))
+    app = tmp_path / "LOCALAPPDATA" / "Programs" / "Anki" / "anki.exe"
+    app.parent.mkdir(parents=True)
+    app.touch()
+    launcher.check_anki("http://127.0.0.1:8765")
+    assert not started and "add-on AnkiConnect is missing" in capsys.readouterr().out
+    (tmp_path / "APPDATA" / "Anki2" / "addons21" / launcher.ANKI_CONNECT).mkdir(parents=True)
+    launcher.check_anki("http://127.0.0.1:8765")
+    assert started == [[str(app)]]
+    monkeypatch.setattr(launcher, "read", lambda url: "AnkiConnect")
+    launcher.check_anki("http://127.0.0.1:8765")
+    assert len(started) == 1
